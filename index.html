@@ -456,6 +456,12 @@ table.t th:first-child,table.t td:first-child{text-align:left;padding-left:0}
 .setup .wpx{flex-direction:column;gap:8px;align-self:center;border:0;background:none;padding:0;margin:34px 0 8px;color:var(--mute);font-size:14px;text-align:center}
 .setup .wpx .swan{width:56px}
 .tabs[hidden]{display:none!important}
+/* splash: practice at the bottom */
+#splash .sppx{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 56px);flex-direction:column;justify-content:center;gap:8px;font-size:14px}
+#splash .spsw .swan{width:56px}
+/* header: practice name beside swan when there is room */
+#hswan span{display:none}
+@media (min-width:640px){#hswan{width:auto;display:flex;align-items:center;gap:10px;bottom:auto;top:calc(env(safe-area-inset-top) + 10px);height:calc(100% - env(safe-area-inset-top) - 20px)}#hswan .swan{width:34px}#hswan span{display:block;font-size:14px;font-weight:700;color:var(--ink2);white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -471,7 +477,7 @@ table.t th:first-child,table.t td:first-child{text-align:left;padding-left:0}
 <script>
 {
 const KEY='praxiszeit_v1';
-const APPV='2.9';let NEWV=null;
+const APPV='2.11';let NEWV=null;
 const CATS={
   arzt:['Sprechstunde','Sono','Hausbesuche','Befunde','Besprechung','Pharma','Team'],
   mfa:['Anmeldung','Telefon','Administration','E-Mails','Auffüllen','Papierkram','Labor','Funktion','Impfungen','Team']
@@ -788,7 +794,7 @@ function render(){
   refresh();
   const v=$('view'),nav=$('tabs');
   $('brand').innerHTML=MARK+`<span>Praxiszeit${S.praxis?`<small>${esc(S.praxis)}</small>`:''}</span>`;applyTheme();
-  {let hs=$('hswan');if(!hs){hs=document.createElement('div');hs.id='hswan';hs.setAttribute('aria-hidden','true');$('brand').after(hs)}hs.innerHTML=isLoh()?SWAN:'';hs.hidden=!isLoh();hs.parentNode.classList.toggle('hasswan',isLoh())}
+  {let hs=$('hswan');if(!hs){hs=document.createElement('div');hs.id='hswan';hs.setAttribute('aria-hidden','true');$('brand').after(hs)}hs.innerHTML=isLoh()?SWAN+`<span>${esc(S.praxis)}</span>`:'';hs.hidden=!isLoh();hs.parentNode.classList.toggle('hasswan',isLoh())}
   const av=$('roleChip');av.textContent=initials(S.name);av.hidden=!S.name||!S.role;
   nav.hidden=!S.role;
   if(!S.role||!S.name){nav.hidden=true;v.innerHTML=renderSetup();return}
@@ -1176,7 +1182,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{
   const f=ev.target.dataset.f;if(!f||f==='import')return;
   if(f==='gdid'){GD.id=ev.target.value.trim()||GD_DEFAULT_ID;ls('pz_gd_id',ev.target.value.trim()||null);return}
-  if(f==='praxis'){S.praxis=ev.target.value.trim().slice(0,80);save();$('brand').innerHTML=MARK+`<span>Praxiszeit${S.praxis?`<small>${esc(S.praxis)}</small>`:''}</span>`;{const hs=$('hswan');if(hs){hs.innerHTML=isLoh()?SWAN:'';hs.hidden=!isLoh();hs.parentNode.classList.toggle('hasswan',isLoh())}}return}
+  if(f==='praxis'){S.praxis=ev.target.value.trim().slice(0,80);save();$('brand').innerHTML=MARK+`<span>Praxiszeit${S.praxis?`<small>${esc(S.praxis)}</small>`:''}</span>`;{const hs=$('hswan');if(hs){hs.innerHTML=isLoh()?SWAN+`<span>${esc(S.praxis)}</span>`:'';hs.hidden=!isLoh();hs.parentNode.classList.toggle('hasswan',isLoh())}}return}
   if(f==='name'){const n=ev.target.value.trim().replace(/\s+/g,' ');const h=$('nmh');if(n.length<2){if(h)h.textContent='Name ist erforderlich – der bisherige Name bleibt gespeichert.';return}if(h)h.textContent='';S.name=n.slice(0,60);save();return}
   if(f==='weekly'||f==='since'){const c=S.contract=C();if(f==='weekly')c.weekly=Math.max(0,Number(ev.target.value)||0);else c.since=ev.target.value||null;if(!c.since)c.since=today();save();refresh();const p=$('pd');if(p)p.textContent=K.perDay?'= '+fdur(K.perDay)+' Soll pro Arbeitstag':'Noch kein Soll festgelegt.';if(f==='weekly'&&$('sc'))$('sc').value=c.since;return}
   if(form){form[f]=ev.target.value;if(f==='custom'&&ev.target.value)document.querySelectorAll('.chips button').forEach(x=>x.setAttribute('aria-pressed','false'));err('')}

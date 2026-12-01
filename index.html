@@ -332,6 +332,26 @@ table.t th:first-child,table.t td:first-child{text-align:left;padding-left:0}
 .s-done .core{background:var(--pri);border-color:var(--pri);color:var(--on);box-shadow:0 16px 44px color-mix(in srgb,var(--pri) 30%,transparent)}
 .s-done .core b{font-size:clamp(40px,12vw,52px);font-weight:800;letter-spacing:-.02em}
 .s-done .core small,.s-done .core span{color:var(--on);opacity:.8}
+/* duty buttons, top left: one toggle for Dienst, one for Pause */
+.duty{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
+.pill{min-height:38px;padding:0 14px 0 12px;border-radius:99px;border:1px solid var(--matBd);background:var(--surf);box-shadow:var(--matSh);font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:8px;color:var(--ink)}
+.pill:active{background:var(--bg2)}
+.pill i{width:9px;height:9px;border-radius:50%;flex:none}
+.pill .pd{background:var(--mute)}.pill.pri{background:var(--pri);border-color:var(--pri);color:#fff}.pill.pri .pd{background:#fff}
+.pill.on .pd{background:var(--pri);box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 20%,transparent)}
+.pill .pp{width:9px;height:10px;border-radius:0;background:linear-gradient(90deg,var(--warn) 0 35%,transparent 35% 65%,var(--warn) 65%)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 12%,var(--surf));border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+.dstat{font-size:13px;font-weight:600;color:var(--mute);margin-left:2px}
+/* lower segment = type of work */
+.endcap button{gap:6px;align-items:flex-start}
+.endcap button .dot{width:9px;height:9px;margin-top:5px}
+.endcap button em{font-style:normal;font-size:11px;opacity:.6;margin-top:3px}
+.core span .sq{display:inline-block;width:9px;height:9px;border-radius:2px;background:currentColor;margin-right:6px;vertical-align:0}
+.s-working .core span{color:var(--acc)}
+.s-working .core small{color:var(--ink2)}
+.cat.cur{border-color:var(--pri);box-shadow:0 0 0 3px var(--pri2)}
+.li.live .t{color:var(--pri)}.li.live small{color:var(--pri)!important;font-weight:700!important}
+.duty{flex-wrap:nowrap}.dstat{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
 </style>
 </head>
 <body>
@@ -434,7 +454,9 @@ function mk(entries,contract,nowTs,live){
   }
   return{day,agg,soll,closed,vacOf,perDay:pd,c};
 }
-const refresh=()=>{K=mk(S.entries,S.contract,Date.now(),true)};
+const liveEntry=()=>S.run?{id:'__run',date:dkey(S.run.from),type:'task',cat:S.run.cat,from:S.run.from,to:Math.max(S.run.from+1000,Date.now()),mode:'live',live:true}:null;
+const refresh=()=>{const l=liveEntry();K=mk(l?[...S.entries,l]:S.entries,S.contract,Date.now(),true)};
+const curCat=()=>cats().includes(S.lastCat)?S.lastCat:cats()[0];
 const repCalc=r=>mk(r.entries,r.contract,Math.min(Date.now(),r.sentAt),false);
 const repAgg=r=>repCalc(r).agg(monthKeys(r.month+'-01'));
 
@@ -445,6 +467,7 @@ function miniRing(col,frac){const r=7,c=2*Math.PI*r,f=Math.max(.06,Math.min(1,fr
 const STAMPICON={start:'<path d="M10 3a7 7 0 0 1 7 7" stroke="var(--pri)"/>',pauseStart:'<path d="M8 7v6M12 7v6" stroke="var(--warn)"/>',pauseEnd:'<path d="M8 7v6M12 7v6" stroke="var(--warn)"/>',end:'<path d="M10 3a7 7 0 1 1-7 7" stroke="var(--acc)"/>'};
 const stampRing=t=>`<svg class="mring" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke-width="2.2" stroke-linecap="round"><circle cx="10" cy="10" r="7" stroke="var(--line2)"/>${STAMPICON[t]||''}${t==='start'||t==='end'?'<circle cx="10" cy="10" r="1.8" fill="var(--ink2)" stroke="none"/>':''}</svg>`;
 function itemHTML(e){
+  if(e.live)return `<li><button class="li live" data-a="pickcat"><span class="t">${hm(e.from)}–jetzt</span><span class="n">${miniRing(color(e.cat),(e.to-e.from)/36e5)}<span>${esc(e.cat)}<small>läuft</small></span></span><span class="d">${fdur(e.to-e.from)}</span></button></li>`;
   if(e.type==='task')return `<li><button class="li" data-a="edit" data-v="${e.id}"><span class="t">${hm(e.from)}–${hm(e.to)}</span><span class="n">${miniRing(color(e.cat),(e.to-e.from)/36e5)}<span>${esc(e.cat)}${e.note?`<small>${esc(e.note)}</small>`:''}</span></span><span class="d">${fdur(e.to-e.from)}</span></button></li>`;
   return `<li><button class="li" data-a="edit" data-v="${e.id}"><span class="t">${hm(e.from)}</span><span class="n mute">${stampRing(e.type)}${STAMP[e.type]}</span><span class="d"></span></button></li>`;
 }
@@ -491,35 +514,33 @@ function taskBar(tasks,target,net,logged){
   return `<div class="tbar"><i style="width:${fill}%;background:linear-gradient(90deg,${tasks.length>1?stops:color(tasks[0].cat)+'40,'+color(tasks[0].cat)+'40'})"></i></div>`;
 }
 function renderHome(){
-  const d=K.day(today()),s=K.soll(today()),mb=K.agg(monthKeys(today())).bal,cw=C().weekly;
-  const st=d.state==='off'?(d.last?'done':'new'):d.state;
+  const d=K.day(today()),s=K.soll(today()),mb=K.agg(monthKeys(today())).bal,cw=C().weekly,run=S.run,cat=run?run.cat:curCat();
+  const st=run?'working':d.state==='pause'?'pause':'new';
   const target=s||8*36e5,p=Math.min(1,d.net/target),R=86,CIRC=2*Math.PI*R;
-  /* outer ring: one arc per logged task, in order, length = share of the daily target */
   const R2=96,C2=2*Math.PI*R2,tasks=d.es.filter(e=>e.type==='task');let acc=0;
   const grow=tasks.length>(M.segN??tasks.length);M.segN=tasks.length;
-  const segs=tasks.map((e,i)=>{const len=Math.min((e.to-e.from)/target*C2,C2-acc);if(len<=0)return '';const g=Math.min(2.2,len*.3),st=acc;acc+=len;
-    return `<circle class="seg${grow&&i===tasks.length-1?' grow':''}" cx="100" cy="100" r="${R2}" stroke="${color(e.cat)}" stroke-dasharray="${(len-g).toFixed(1)} ${C2.toFixed(1)}" stroke-dashoffset="${(-st).toFixed(1)}" transform="rotate(-90 100 100)"><title>${esc(e.cat)} ${fdur(e.to-e.from)}</title></circle>`}).join('');
+  const segs='';
   const per=Object.entries(d.per).sort((a,b)=>b[1]-a[1]),logged=per.reduce((x,y)=>x+y[1],0);
-  const legend=per.length?`<div class="tkey">${per.map(([c,v])=>`<span><i class="dot" style="background:${color(c)}"></i>${esc(c)} <b>${fhm(v)}</b></span>`).join('')}${d.net>logged?`<span class="mute">nicht zugeordnet <b>${fhm(d.net-logged)}</b></span>`:''}</div>`:'';
-  const core={
-    new:['Bereit','Start','Arbeitsbeginn erfassen'],
-    working:[`Im Dienst seit ${hm(d.inAt)}`,fhm(d.net),'Tippen für Pause'],
-    pause:[`Pause seit ${hm(d.pAt)}`,fhm(Date.now()-d.pAt),'Tippen zum Fortsetzen'],
-    done:[`Feierabend ${hm(d.last)}`,'Start',`Heute ${fhm(d.net)} gearbeitet`]
-  }[st];
+  const legend=per.length?`<div class="tkey">${per.map(([c,v])=>`<span><i class="dot" style="background:${color(c)}"></i>${esc(c)} <b>${fhm(v)}</b></span>`).join('')}${d.net>logged+60000?`<span class="mute">nicht zugeordnet <b>${fhm(d.net-logged)}</b></span>`:''}</div>`:'';
+  const core=run?[`${esc(run.cat)} · seit ${hm(run.from)}`,fhm(Date.now()-run.from),'<i class="sq"></i>Stop']
+    :st==='pause'?[`Pause seit ${hm(d.pAt)}`,fhm(Date.now()-d.pAt),S.resume?`Weiter mit ${esc(S.resume)}`:'Pause beenden']
+    :[d.state==='working'?`Im Dienst seit ${hm(d.inAt)}`:d.last?`Feierabend ${hm(d.last)}`:'Bereit','Start',esc(cat)];
   const goal=!cw?`<a href="#" data-a="tab" data-v="set">Vertragsstunden festlegen</a>`
     :s?(d.net>=s?`Soll ${fhm(s)} erfüllt · ${balHTML(d.net-s)}`:`Soll ${fhm(s)} · noch ${fdur(s-d.net)}`):(d.vac?'Heute Urlaub':'Heute kein Soll');
   const dt=new Date().toLocaleDateString('de-DE',{weekday:'long',day:'numeric',month:'long'});
   const pm=shiftM(today(),-1).slice(0,7),remind=new Date().getDate()<=10&&reportEntries(pm).length&&(!S.sent[pm]||S.sent[pm].hash!==reportHash(pm));
-  return `<div class="hello"><p>${greet()}</p><span>${dt}</span></div>${remind?`<button class="remind" data-a="send" data-v="${pm}"><span><b>${fmonth(pm+'-01').split(' ')[0]} an die Praxisleitung senden</b><small>${S.sent[pm]?'Seit dem Senden geändert':'Noch nicht gesendet'}</small></span><i>›</i></button>`:''}
-  <div class="dial s-${st} ring-${RING()}${d.state!=='off'?' has-end':''}">
+  const duty=d.state==='off'
+    ?`<button class="pill pri" data-a="stamp" data-v="start"><i class="pd"></i>Dienst beginnen</button>${d.last?`<span class="dstat">Feierabend ${hm(d.last)} · ${fhm(d.net)} h</span>`:''}`
+    :`<button class="pill on" data-a="stamp" data-v="end"><i class="pd"></i>Dienst beenden</button><button class="pill${d.state==='pause'?' warn':''}" data-a="stamp" data-v="pause"><i class="pp"></i>${d.state==='pause'?'Pause beenden':'Pause'}</button><span class="dstat">seit ${hm(d.inAt)}</span>`;
+  return `<div class="duty">${duty}</div><div class="hello"><p>${greet()}</p><span>${dt}</span></div>${remind?`<button class="remind" data-a="send" data-v="${pm}"><span><b>${fmonth(pm+'-01').split(' ')[0]} an die Praxisleitung senden</b><small>${S.sent[pm]?'Seit dem Senden geändert':'Noch nicht gesendet'}</small></span><i>›</i></button>`:''}
+  <div class="dial s-${st} ring-${RING()} has-end">
     <svg viewBox="0 0 200 200" aria-hidden="true">${dialSVG(RING(),{segs,R,CIRC,p,tasks,target,net:d.net,logged,grow})}</svg>
     <button class="core" data-a="main"><small>${core[0]}</small><b>${core[1]}</b><span>${core[2]}</span></button>
-    <div class="endcap${d.state!=='off'?' on':''}"><button data-a="stamp" data-v="end" aria-label="Arbeitsende erfassen" ${d.state==='off'?'tabindex="-1" aria-hidden="true"':''}>Ende</button></div>
+    <div class="endcap on"><button data-a="pickcat" aria-label="Art der Arbeit wählen"><i class="dot" style="background:${color(cat)}"></i>${esc(cat)}<em>▾</em></button></div>
   </div>
-  ${RING()==='bar'?taskBar(tasks,target,d.net,logged):''}${legend}<div class="goalrow"><span>${goal}</span>${cw?`<span>Monat ${balHTML(mb)}</span>`:''}</div>
+  ${legend}<div class="goalrow"><span>${goal}</span>${cw?`<span>Monat ${balHTML(mb)}</span>`:''}</div>
   <div class="facts"><div><small>Arbeitszeit</small><b>${fdur(d.net)}</b></div><div><small>Pause</small><b>${fdur(d.pause)}</b></div></div>
-  <button class="art" data-a="task"><span><b>Art der Arbeit</b><small>Tätigkeit erfassen – Dauer oder von – bis</small></span><i aria-hidden="true">›</i></button>
+  <button class="art" data-a="task"><span><b>Tätigkeit nachtragen</b><small>Vergessen zu starten? Dauer oder von – bis</small></span><i aria-hidden="true">›</i></button>
   <button class="urlaub" data-a="vac">Urlaubszeit eintragen</button>
   <h3>Heute</h3>${listHTML(d)}`;
 }
@@ -677,7 +698,7 @@ function mTarget(h){const W=Math.min(innerWidth-24,520),H=Math.min(h,innerHeight
 const px=r=>({left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
 function mNatural(){const m=$('mbody'),k=m.children;if(!k.length)return 160;const cs=getComputedStyle(m),pad=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);const top=k[0].getBoundingClientRect().top,bot=Math.max(...[...k].map(e=>e.getBoundingClientRect().bottom));return document.querySelector('.mhead').offsetHeight+pad+(bot-top)+2}
 const clearAnims=()=>{for(const el of[$('mpanel'),$('mbody')])if(el.getAnimations)el.getAnimations().forEach(a=>a.cancel());$('mbody').style.opacity=''};
-function morphOpen(src){if(M.busy&&M.fin){const f=form,k=sheetKind;M.fin();form=f;sheetKind=k}clearAnims();$('toast').classList.remove('on');
+function morphOpen(src){const _h=document.querySelector('.mhead b');if(_h)_h.textContent=form&&form.pick?'Art der Arbeit':(form&&!form.pick?'Tätigkeit nachtragen':'Art der Arbeit');if(M.busy&&M.fin){const f=form,k=sheetKind;M.fin();form=f;sheetKind=k}clearAnims();$('toast').classList.remove('on');
   const w=$('mwrap'),p=$('mpanel');M.on=true;M.src=src;$('sheet').innerHTML='';
   M.opening=true;renderSheet();M.opening=false;w.classList.add('on');
   const r=src&&src.getBoundingClientRect(),T=mTarget(mNatural());
@@ -744,6 +765,7 @@ function repSheet(){
 
 function renderTaskInto(s){
   const f=form,inM=M.on;
+  if(f.pick){s.innerHTML=`<div class="cats">${cats().map((c,i)=>`<button class="cat${c===(S.run?S.run.cat:curCat())?' cur':''}" data-a="cat" data-v="${esc(c)}" style="--i:${i}"><i class="dot" style="background:${color(c)}"></i>${esc(c)}</button>`).join('')}</div><p class="mute" style="font-size:13px;margin:14px 2px 0">${S.run?'Die laufende Tätigkeit wird beim Wechsel mit der genauen Zeit gespeichert.':'Danach oben auf <b>Start</b> tippen – die Zeit läuft genau mit.'}</p>`;return}
   if(!f.cat){s.innerHTML=(inM?'':head('Art der Arbeit')+(f.date!==today()?`<p class="mute" style="margin-top:-6px">für ${fdate(f.date)}</p>`:''))+`<div class="cats">${cats().map((c,i)=>`<button class="cat" data-a="cat" data-v="${esc(c)}" style="--i:${i}"><i class="dot" style="background:${color(c)}"></i>${esc(c)}</button>`).join('')}</div>`;return}
   s.innerHTML=(inM?`<div class="mcat">${f.editId?'':'<button class="back" data-a="catback">‹ Zurück</button>'}<span><i class="dot" style="background:${color(f.cat)}"></i>${esc(f.cat)}</span></div>`:head(esc(f.cat),!f.editId))+`<div class="seg"><button data-a="mode" data-v="dur" aria-pressed="${f.mode==='dur'}">Dauer</button><button data-a="mode" data-v="range" aria-pressed="${f.mode==='range'}">Uhrzeit von – bis</button></div>`+
     (f.mode==='dur'?`<span class="f">Wie lange?</span><div class="chips">${DUR.map(n=>`<button data-a="dur" data-v="${n}" aria-pressed="${!f.custom&&f.dur===n}">${n<60?n+' min':String(n/60).replace('.',',')+' h'}</button>`).join('')}</div>
@@ -755,7 +777,7 @@ function renderTaskInto(s){
     ${f.editId?'<button class="btn danger" data-a="del" style="margin-top:10px">Eintrag löschen</button>'+stampLine(S.entries.find(x=>x.id===f.editId)):''}`;
 }
 function renderSheet(){
-  if(M.on&&sheetKind==='task'){renderTaskInto($('mbody'));$('msub').textContent=form.cat?(form.editId?'Eintrag bearbeiten':'Wann und wie lange?')+(form.date!==today()?' · '+fshort(form.date):''):'Was hast du gemacht?'+(form.date!==today()?' · '+fshort(form.date):'');const step=form.cat?'form':'cats',mb=$('mbody');if(M.step&&M.step!==step&&mb.animate&&!reduce())mb.firstElementChild&&mb.animate([{opacity:0,transform:`translateX(${step==='form'?24:-24}px)`},{opacity:1,transform:'none'}],{duration:320,easing:EASE});M.step=step;if(!M.busy&&!M.opening)morphResize();return}
+  if(M.on&&sheetKind==='task'){renderTaskInto($('mbody'));$('msub').textContent=form.pick?(S.run?'Wechseln zu …':'Welche Tätigkeit?'):form.cat?(form.editId?'Eintrag bearbeiten':'Wann und wie lange?')+(form.date!==today()?' · '+fshort(form.date):''):'Was hast du gemacht?'+(form.date!==today()?' · '+fshort(form.date):'');const step=form.cat?'form':'cats',mb=$('mbody');if(M.step&&M.step!==step&&mb.animate&&!reduce())mb.firstElementChild&&mb.animate([{opacity:0,transform:`translateX(${step==='form'?24:-24}px)`},{opacity:1,transform:'none'}],{duration:320,easing:EASE});M.step=step;if(!M.busy&&!M.opening)morphResize();return}
   const s=$('sheet'),f=form;
   if(sheetKind==='task'){renderTaskInto(s);return}
   if(false){
@@ -833,13 +855,37 @@ function err(m){const e=$('err');if(e)e.textContent=m}
 function dl(name,text,type){const u=URL.createObjectURL(new Blob([text],{type}));const l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 function copy(text,msg){try{navigator.clipboard.writeText(text).then(()=>toast(msg,false),()=>toast('Kopieren nicht möglich',false))}catch(e){toast('Kopieren nicht möglich',false)}}
 
+/* ---------- live stopwatch for the type of work ---------- */
+function stopRun(at){
+  if(!S.run)return null;const r=S.run;S.run=null;const to=Math.max(r.from,at||Date.now());
+  if(to-r.from<30000)return null; /* under 30 s: a mis-tap, not work */
+  const e={id:uid(),date:dkey(r.from),type:'task',cat:r.cat,from:r.from,to,mode:'live',note:'',c:Date.now()};S.entries.push(e);return e;
+}
+function startRun(cat){
+  refresh();const d=K.day(today()),now=Date.now();snap();const pre=[];
+  if(d.state==='off'){S.entries.push({id:uid(),date:today(),type:'start',from:now,c:now});pre.push('Dienst begonnen')}
+  else if(d.state==='pause'){S.entries.push({id:uid(),date:today(),type:'pauseEnd',from:now,c:now});S.resume=null;pre.push('Pause beendet')}
+  const prev=stopRun(now);if(prev)pre.push(`${prev.cat} ${fdur(prev.to-prev.from)}`);
+  S.run={cat,from:now};S.lastCat=cat;commit([...pre,cat+' läuft'].join(' · '),true);
+}
+function stopActive(){snap();const e=stopRun();commit(e?`${e.cat} · ${fdur(e.to-e.from)} erfasst`:'Gestoppt – unter 30 Sekunden, nicht gespeichert',!e)}
+function pickCat(cat){if(S.run&&S.run.cat!==cat)return startRun(cat);S.lastCat=cat;save();render()}
 function stamp(kind){
   refresh();const d=K.day(today()),now=Date.now(),add=type=>S.entries.push({id:uid(),date:today(),type,from:now,c:now});
   snap();
-  if(kind==='start'){if(d.state!=='off')return toast('Du bist bereits eingestempelt',false);add('start');commit('Arbeitsbeginn '+hm(now))}
-  else if(kind==='pause'){if(d.state==='off')return toast('Erst Arbeitsbeginn erfassen',false);if(d.state==='pause'){add('pauseEnd');commit('Pause beendet · '+hm(now))}else{add('pauseStart');commit('Pause gestartet · '+hm(now))}}
-  else if(kind==='end'){if(d.state==='off')return toast('Du bist nicht eingestempelt',false);if(d.state==='pause')add('pauseEnd');add('end');refresh();commit('Arbeitsende '+hm(now)+' · '+fdur(K.day(today()).net))}
+  if(kind==='start'){if(d.state!=='off')return toast('Du bist bereits im Dienst',false);add('start');commit('Dienst begonnen · '+hm(now))}
+  else if(kind==='pause'){if(d.state==='off')return toast('Erst den Dienst beginnen',false);
+    if(d.state==='pause'){add('pauseEnd');let m='Pause beendet · '+hm(now);if(S.resume){S.run={cat:S.resume,from:now};m+=' · '+S.resume+' läuft weiter';S.resume=null}commit(m)}
+    else{const e=stopRun(now);S.resume=e?e.cat:null;add('pauseStart');commit('Pause · '+hm(now)+(e?` · ${e.cat} ${fdur(e.to-e.from)} erfasst`:''))}}
+  else if(kind==='end'){if(d.state==='off')return toast('Du bist nicht im Dienst',false);const e=stopRun(now);if(d.state==='pause')add('pauseEnd');add('end');S.resume=null;refresh();commit('Dienst beendet · '+fdur(K.day(today()).net)+(e?` · ${e.cat} ${fdur(e.to-e.from)} erfasst`:''))}
 }
+/* a stopwatch left running past midnight is closed at that day's Dienst end (or after 8 h at the latest) */
+function closeStaleRun(){
+  if(!S.run||dkey(S.run.from)===today())return;
+  const k=dkey(S.run.from),end=S.entries.filter(e=>e.date===k&&e.type==='end'&&e.from>S.run.from).sort((a,b)=>a.from-b.from)[0];
+  const at=end?end.from:Math.min(S.run.from+8*36e5,at0(k));snap();const e=stopRun(at);commit(e?`Laufende Tätigkeit vom ${fshort(k)} beendet (${fdur(e.to-e.from)})`:'',true);
+}
+const at0=k=>{const d=kd(k);d.setHours(23,59,0,0);return d.getTime()};
 function openTask(date,entry,src){
   const now=Date.now(),r5=t=>{const d=new Date(t);d.setMinutes(Math.round(d.getMinutes()/5)*5,0,0);return hm(d)};
   if(entry){const m=Math.round((entry.to-entry.from)/60000),inD=DUR.includes(m);form={date:entry.date,cat:entry.cat,mode:entry.mode||'range',dur:inD?m:10,custom:inD?'':String(m),end:hm(entry.to),from:hm(entry.from),to:hm(entry.to),note:entry.note||'',editId:entry.id,open:null}}
@@ -904,7 +950,7 @@ function clean0(e){
   const str=(v,n)=>String(v??'').slice(0,n);
   if(e.type==='vac')return isKey(e.from)&&isKey(e.to)&&e.from<=e.to?{id:str(e.id,40),type:'vac',date:e.from,from:e.from,to:e.to,note:str(e.note,200)}:null;
   if(!isKey(e.date)||!Number.isFinite(e.from))return null;
-  if(e.type==='task')return Number.isFinite(e.to)&&e.to>e.from?{id:str(e.id,40),date:e.date,type:'task',cat:str(e.cat,40),from:e.from,to:e.to,mode:e.mode==='dur'?'dur':'range',note:str(e.note,200)}:null;
+  if(e.type==='task')return Number.isFinite(e.to)&&e.to>e.from?{id:str(e.id,40),date:e.date,type:'task',cat:str(e.cat,40),from:e.from,to:e.to,mode:e.mode==='dur'?'dur':e.mode==='live'?'live':'range',note:str(e.note,200)}:null;
   return STAMP[e.type]?{id:str(e.id,40),date:e.date,type:e.type,from:e.from}:null;
 }
 function importReport(text){
@@ -947,10 +993,11 @@ document.addEventListener('click',ev=>{
   else if(a==='pick'){setupRole=v;const n=$('sn').value;render();$('sn').value=n}
   else if(a==='go'){const r=setupRole||S.role,n=$('sn').value.trim().replace(/\s+/g,' ');if(!r)return $('serr').textContent='Bitte Ärztin / Arzt oder MFA wählen.';if(n.length<2)return $('serr').textContent='Bitte deinen Namen eintragen.';S.role=r;S.name=n.slice(0,60);save();render()}
   else if(a==='stamp')stamp(v);
-  else if(a==='main'){refresh();const st=K.day(today()).state;stamp(st==='off'?'start':'pause')}
+  else if(a==='main'){refresh();if(S.run)stopActive();else if(K.day(today()).state==='pause')stamp('pause');else startRun(curCat())}
+  else if(a==='pickcat'){form={pick:true,date:today(),cat:null,open:null};sheetKind='task';morphOpen(b)}
   else if(a==='task')openTask(v,null,b);
   else if(a==='vac')openVac(v);
-  else if(a==='cat'){form.cat=v;renderSheet()}
+  else if(a==='cat'){if(form.pick){closeSheet();setTimeout(()=>pickCat(v),M.on?420:0)}else{form.cat=v;renderSheet()}}
   else if(a==='catback'){form.cat=null;renderSheet()}
   else if(a==='mode'){form.mode=v;form.open=null;renderSheet()}
   else if(a==='dur'){form.dur=Number(v);form.custom='';renderSheet()}
@@ -1209,10 +1256,10 @@ function endDemo(){
   unlocked=false;tab='home';ov={mode:'month',date:null};save();saveLog();render();scrollTo(0,0);toast('Demo beendet – deine eigenen Daten sind zurück',false);
 }
 
-const tick=()=>{$('clock').textContent=hm(Date.now());if(S.role&&tab==='home'&&!sheetKind&&!document.activeElement.matches('input'))render()};
+const tick=()=>{$('clock').textContent=hm(Date.now());closeStaleRun();if(S.role&&tab==='home'&&!sheetKind&&!document.activeElement.matches('input'))render()};
 applyTheme();try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme)}catch(e){}
 const cameBack=gdCallback();
-render();tick();const timer=setInterval(tick,30000);
+render();tick();const timer=setInterval(tick,15000);
 {const sp=$('splash');if(sp){const go=()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),700)};setTimeout(go,window.__nosplash?0:1500)}}
 if(cameBack){tab=S.role&&S.name?'set':tab;render();gdSync(true)}else if(gdAuthed())gdSync(false);else if(S.gdOn)GD.status='expired';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
